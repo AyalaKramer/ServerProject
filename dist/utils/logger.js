@@ -6,9 +6,10 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.logger = void 0;
 const winston_1 = __importDefault(require("winston"));
 const config_1 = __importDefault(require("config"));
+const { combine, timestamp, errors, json } = winston_1.default.format;
 exports.logger = winston_1.default.createLogger({
-    level: config_1.default.get('logger.level'),
-    format: winston_1.default.format.combine(winston_1.default.format.timestamp(), winston_1.default.format.errors({ stack: true }), winston_1.default.format.json()),
+    level: config_1.default.get("logger.level"),
+    format: combine(errors({ stack: true }), timestamp(), json()),
     transports: [new winston_1.default.transports.Console()],
 });
 //# sourceMappingURL=logger.js.map

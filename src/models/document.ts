@@ -1,23 +1,19 @@
 export interface Document {
-    id: string,
-    author: string,
-    path: string,
-    title: string,
-    content: string,
-    createdAt: Date,
-    lastUpdatedAt: string,
-    lastUpdatedBy: string
+    id?: string;
+    author: string;
+    path: string;
+    title: string;
+    content: string;
+    createdAt: Date;
+    lastUpdatedAt: Date;
+    lastUpdatedBy: string;
 }
 
-export interface Document_Details {
-    id: string,
-    author: string,
-    path: string,
-    title: string
-}
+export type DocumentCreateInput = Pick<Document, "path" | "title" | "content">;
 
-export interface DocumentQueryOptions {
-  pathPrefix?: string;
-  sortBy?: string;
-  author?: string;
-}
+export interface DocumentDetails {
+    id: string;
+    author: string;
+    path: string;
+    title: string;
+} 

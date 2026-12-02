@@ -1,11 +1,12 @@
-import { RequestHandler } from 'express';
-import { UnauthorizedError } from '../utils/errors';
+import type { NextFunction, Request, Response } from "express";
+import { logger } from "../utils/logger";
 
-export const userIdMiddleware: RequestHandler = (req, _res, next) => {
-  const userId = req.header('X-User-Id')?.trim();
-  if (!userId) {
-    return next(new UnauthorizedError('Missing X-User-Id header'));
-  }
-  req.userId = userId;
-  next();
-};
+export function userIdMiddleware(req: Request, res: Response, next: NextFunction) {
+    const userId = req.header("X-User-Id");
+    if (!userId) {
+        logger.warn("Request rejected: missing X-User-Id header", { path: req.path });
+        return res.status(401).json({ error: "Missing X-User-Id header" });
+    }
+    res.locals.userId = userId;
+    next();
+}

@@ -1,23 +1,27 @@
 export class AppError extends Error {
-  constructor(public statusCode: number, message: string) {
-    super(message);
-  }
+    constructor(
+        public readonly statusCode: number,
+        message: string
+    ) {
+        super(message);
+        this.name = new.target.name;
+    }
 }
 
 export class BadRequestError extends AppError {
-  constructor(message: string) {
-    super(400, message);
-  }
+    constructor(message = "Bad request") {
+        super(400, message);
+    }
 }
 
 export class UnauthorizedError extends AppError {
-  constructor(message: string) {
-    super(401, message);
-  }
+    constructor(message = "Unauthorized") {
+        super(401, message);
+    }
 }
 
 export class NotFoundError extends AppError {
-  constructor(message: string) {
-    super(404, message);
-  }
+    constructor(message = "Resource not found") {
+        super(404, message);
+    }
 }

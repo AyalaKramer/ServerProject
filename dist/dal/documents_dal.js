@@ -3,107 +3,62 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-const errors_1 = require("../utils/errors");
-const pdfkit_1 = __importDefault(require("pdfkit"));
-class Documents_dal {
+exports.DocumentsDal = void 0;
+const mongodb_1 = require("mongodb");
+const config_1 = __importDefault(require("config"));
+class DocumentsDal {
     collection;
-    constructor(db) {
-        this.collection = db.collection("documents");
+    constructor(database) {
+        this.collection = database.collection(config_1.default.get("db.documentsCollection"));
     }
-    async create_a_document(document) {
-        await this.collection.insertOne(document);
-        return {
-            id: document.id,
-            author: document.author,
-            path: document.path,
-            title: document.title,
-        };
+    async create(document) {
+        const result = await this.collection.insertOne(document);
+        return this.toDetails(result.insertedId.toString(), document);
     }
-    async get_all_documents(options = {}) {
-        const filter = {};
-        if (options.pathPrefix) {
-            const prefix = options.pathPrefix.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-            filter.path = { $regex: `^${prefix}` };
-        }
-        if (options.author) {
-            filter.author = options.author;
-        }
-        const allowedSortFields = {
-            id: "id",
-            author: "author",
-            path: "path",
-            title: "title",
-            createdAt: "createdAt",
-            lastUpdatedAt: "lastUpdatedAt",
-            lastUpdatedBy: "lastUpdatedBy",
-        };
-        const descending = options.sortBy?.startsWith("-") ?? false;
-        const requestedField = options.sortBy?.replace(/^-/, "");
-        const sortField = requestedField
-            ? allowedSortFields[requestedField]
-            : undefined;
-        const sort = sortField
-            ? { [sortField]: descending ? -1 : 1 }
-            : {};
-        let cursor = this.collection.find(filter, {
-            projection: { _id: 0, id: 1, author: 1, path: 1, title: 1 },
-        });
-        if (sortField) {
-            cursor = cursor.sort(sort);
-        }
-        const documents = await cursor.toArray();
-        return documents.map((document) => ({
-            id: document.id,
-            author: document.author,
-            path: document.path,
-            title: document.title,
-        }));
-    }
-    async get_document_by_id(id) {
+    async findAll() {
         const documents = await this.collection
-            .find({ id }, { projection: { _id: 0 } })
+            .find({}, { projection: { author: 1, path: 1, title: 1 } })
             .toArray();
-        if (documents.length === 0) {
-            throw new errors_1.NotFoundError("Document not found");
-        }
-        return documents[0];
+        return documents.map((document) => this.toDetails(document._id.toString(), document));
     }
-    async update_document(id, document) {
-        const result = await this.collection.updateOne({ id }, { $set: document });
-        if (result.matchedCount === 0) {
-            throw new errors_1.NotFoundError("Document not found");
+    async findById(id) {
+        if (!mongodb_1.ObjectId.isValid(id)) {
+            return null;
         }
-        return ({
-            id: document.id,
-            author: document.author,
-            path: document.path,
-            title: document.title,
+        const document = await this.collection.findOne({ _id: new mongodb_1.ObjectId(id) });
+        if (!document) {
+            return null;
+        }
+        return { ...document, id: document._id.toString() };
+    }
+    async updateLastUpdatedAt(id, lastUpdatedAt) {
+        if (!mongodb_1.ObjectId.isValid(id)) {
+            return null;
+        }
+        const updated = await this.collection.findOneAndUpdate({ _id: new mongodb_1.ObjectId(id) }, { $set: { lastUpdatedAt } }, { returnDocument: "after" });
+        return updated
+            ? this.toDetails(updated._id.toString(), updated)
+            : null;
+    }
+    async deleteById(id) {
+        if (!mongodb_1.ObjectId.isValid(id)) {
+            return null;
+        }
+        const deleted = await this.collection.findOneAndDelete({
+            _id: new mongodb_1.ObjectId(id)
         });
+        return deleted
+            ? this.toDetails(deleted._id.toString(), deleted)
+            : null;
     }
-    async delete_document(id) {
-        const document = await this.get_document_by_id(id);
-        await this.collection.deleteOne({ id });
+    toDetails(id, document) {
         return {
-            id: document.id,
+            id,
             author: document.author,
             path: document.path,
-            title: document.title,
+            title: document.title
         };
-    }
-    async download_document(id) {
-        const document = await this.get_document_by_id(id);
-        return new Promise((resolve, reject) => {
-            const pdfDoc = new pdfkit_1.default();
-            const buffers = [];
-            pdfDoc.on("data", (chunk) => buffers.push(chunk));
-            pdfDoc.on("end", () => resolve(Buffer.concat(buffers)));
-            pdfDoc.on("error", reject);
-            pdfDoc.fontSize(20).text(document.title);
-            pdfDoc.moveDown();
-            pdfDoc.fontSize(12).text(document.content);
-            pdfDoc.end();
-        });
     }
 }
-exports.default = Documents_dal;
+exports.DocumentsDal = DocumentsDal;
 //# sourceMappingURL=documents_dal.js.map

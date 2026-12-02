@@ -1,4 +1,6 @@
-import type { RequestHandler } from "express";
+import type { NextFunction, Request, Response } from "express";
+import { ObjectId } from "mongodb";
+import { logger } from "../utils/logger";
 
 
 
@@ -45,12 +47,20 @@ function validate(document:unknown):{valid: boolean, err?: string}{
     valid:true
   }
 }
-export const validateDocumentBody: RequestHandler = (req, res, next) => {
-  const result = validate(req.body);
-
-  if (!result.valid) {
-    return res.status(400).send(result.err);
-  }
-
-  next();
-};
+export function validateDocument(req: Request, res: Response, next: NextFunction) {
+    const doc: Document = req.body as Document;
+    const validationResult = validate(doc);
+    if (!validationResult.valid) {
+        logger.warn(`Validation failed for document: ${validationResult.err}`);
+        return res.status(400).json({ error: validationResult.err });
+    }
+    next();
+}
+export function validateDocumentId(req: Request, res: Response, next: NextFunction) {
+    const docId = req.params.id as string;
+    if (!docId || typeof docId !== "string" || !ObjectId.isValid(docId)) {
+        logger.warn(`Validation failed for document ID: ${docId}`);
+        return res.status(400).json({ error: "Invalid document ID" });
+    }
+    next();
+}

@@ -1,1 +1,1 @@
-{"version":3,"file":"history_service.js","sourceRoot":"","sources":["../../src/services/history_service.ts"],"names":[],"mappings":""}
+{"version":3,"file":"history_service.js","sourceRoot":"","sources":["../../src/services/history_service.ts"],"names":[],"mappings":";;AAIA;IAEY,GAAG,CAAc;IAEzB,YAAY,WAAwB;QAChC,IAAI,CAAC,GAAG,GAAG,WAAW,CAAC;IAC3B,CAAC;IACM,KAAK,CAAC,aAAa,CAAC,KAAmB;QAC1C,OAAO,IAAI,CAAC,GAAG,CAAC,aAAa,CAAC,KAAK,CAAC,CAAC;IACzC,CAAC;IAEM,KAAK,CAAC,YAAY;QACrB,OAAO,IAAI,CAAC,GAAG,CAAC,YAAY,EAAE,CAAC;IACnC,CAAC;CACJ"}
