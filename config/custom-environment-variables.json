@@ -1,0 +1,18 @@
+{
+  "server": {
+    "port": "PORT"
+  },
+  "db": {
+    "uri": "MONGO_URI",
+    "name": "MONGO_DB_NAME",
+    "documentsCollection": "MONGO_DOCUMENTS_COLLECTION",
+    "historyCollection": "MONGO_HISTORY_COLLECTION"
+  },
+  "logger": {
+    "level": "LOG_LEVEL"
+  },
+  "history": {
+    "defaultPage": "HISTORY_DEFAULT_PAGE",
+    "defaultPageSize": "HISTORY_DEFAULT_PAGE_SIZE"
+  }
+}
