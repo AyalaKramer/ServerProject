@@ -3,45 +3,50 @@ Object.defineProperty(exports, "__esModule", { value: true });
 const express_1 = require("express");
 const validate_middleware_1 = require("../middlewares/validate_middleware");
 const logger_1 = require("../utils/logger");
+const history_middleware_1 = require("../middlewares/history_middleware");
 class documentApi {
     router = (0, express_1.Router)();
     documentService;
-    constructor(documentService) {
+    historyService;
+    constructor(documentService, historyService) {
         this.documentService = documentService;
+        this.historyService = historyService;
         this.setRoutes();
     }
     setRoutes() {
-        this.router.post("/", validate_middleware_1.validateDocument, async (req, res) => {
+        this.router.post("/", validate_middleware_1.validateDocument, (0, history_middleware_1.historyMiddleware)(this.historyService, "CREATE"), async (req, res) => {
             const document = req.body;
-            const newDocument = await this.documentService.createDocument(document);
+            const userId = req.userId;
+            const newDocument = await this.documentService.CreateDocument(document, userId);
             logger_1.logger.info(`Document created with ID: ${newDocument.id}`);
             res.status(201).json(newDocument);
         });
         this.router.get("/", async (req, res) => {
-            const documents = await this.documentService.getAllDocuments();
+            const { pathPrefix, sortBy, author } = req.query;
+            const documents = await this.documentService.GetAllDocuments(pathPrefix, sortBy, author);
+            logger_1.logger.info(`Documents retrieved, count: ${documents.length}`);
             res.status(200).json(documents);
         });
         this.router.get("/:id", validate_middleware_1.validateDocumentId, async (req, res) => {
             const id = req.params.id;
-            const document = await this.documentService.getDocumentById(id);
+            const document = await this.documentService.GetDocumentByID(id);
             logger_1.logger.info(`Document retrieved with ID :${document.id}`);
             res.status(200).json(document);
         });
-        this.router.put("/:id", validate_middleware_1.validateDocumentId, async (req, res) => {
-            const id = req.params.id;
-            const updatedDocument = await this.documentService.updateDocument(id);
-            logger_1.logger.info(`Document updated with ID: ${updatedDocument.id}`);
-            res.status(200).json(updatedDocument);
+        this.router.put("/:id", validate_middleware_1.validateDocumentId, validate_middleware_1.validateDocument, (0, history_middleware_1.historyMiddleware)(this.historyService, "UPDATE"), async (req, res) => {
+            const updated = await this.documentService.UpdateDocument(req.params.id, req.body, req.userId);
+            res.status(200).json(updated);
         });
-        this.router.delete("/:id", validate_middleware_1.validateDocumentId, async (req, res) => {
+        this.router.delete("/:id", validate_middleware_1.validateDocumentId, (0, history_middleware_1.historyMiddleware)(this.historyService, "DELETE"), async (req, res) => {
             const id = req.params.id;
-            await this.documentService.deleteDocument(id);
+            const deleted = await this.documentService.DeleteDocument(id);
             logger_1.logger.info(`Document deleted with ID: ${id}`);
-            res.status(204).end();
+            res.status(200).json(deleted);
         });
         this.router.get("/:id/download", validate_middleware_1.validateDocumentId, async (req, res) => {
             const id = req.params.id;
-            const documentBuffer = await this.documentService.downloadDocument(id);
+            const documentBuffer = await this.documentService.DownloadDocument(id);
+            logger_1.logger.info(`Document downloaded with ID: ${id}`);
             res.setHeader("Content-Disposition", `attachment; filename=document_${id}.pdf`);
             res.setHeader("Content-Type", "application/pdf");
             res.status(200).send(documentBuffer);

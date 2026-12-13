@@ -3,21 +3,25 @@ import DocumentService from "../services/documents_service";
 import type { DocumentCreateInput } from "../models/document";
 import { validateDocument, validateDocumentId } from "../middlewares/validate_middleware";
 import { logger } from "../utils/logger";
+import { historyMiddleware } from "../middlewares/history_middleware";
+import HistoryService from "../services/history_service";
 
 
 export default class documentApi {
     public router = Router();
     private documentService: DocumentService
+    private historyService: HistoryService;
 
-    constructor(documentService: DocumentService) {
+    constructor(documentService: DocumentService, historyService: HistoryService) {
         this.documentService = documentService;
+        this.historyService = historyService;
         this.setRoutes();
     }
     setRoutes() {
 
-        this.router.post("/", validateDocument, async (req: Request, res: Response) => {
+        this.router.post("/", validateDocument, historyMiddleware(this.historyService, "CREATE"), async (req: Request, res: Response) => {
             const document = req.body as DocumentCreateInput;
-            const userId = req.body.userId as string;
+            const userId = req.userId;
             const newDocument = await this.documentService.CreateDocument(document, userId);
             logger.info(`Document created with ID: ${newDocument.id}`);
             res.status(201).json(newDocument);
@@ -37,20 +41,16 @@ export default class documentApi {
 
         });
 
-        this.router.put("/:id", validateDocumentId, async (req: Request, res: Response) => {
-            const id = req.params.id as string;
-            const userId = req.body.userId as string;
-            const updatedDocument = await this.documentService.UpdateDocument(id, userId);
-            logger.info(`Document updated with ID: ${updatedDocument.id}`);
-            res.status(200).json(updatedDocument);
+        this.router.put("/:id", validateDocumentId, validateDocument, historyMiddleware(this.historyService, "UPDATE"), async (req: Request, res: Response) => {
+            const updated = await this.documentService.UpdateDocument(req.params.id as string, req.body as DocumentCreateInput, req.userId);
+            res.status(200).json(updated);
         });
 
-        this.router.delete("/:id", validateDocumentId, async (req: Request, res: Response) => {
+        this.router.delete("/:id", validateDocumentId, historyMiddleware(this.historyService, "DELETE"), async (req: Request, res: Response) => {
             const id = req.params.id as string;
-            const userId = req.body.userId as string;
-            await this.documentService.DeleteDocument(id);
+            const deleted = await this.documentService.DeleteDocument(id);
             logger.info(`Document deleted with ID: ${id}`);
-            res.status(204).end();
+            res.status(200).json(deleted);
         });
 
         this.router.get("/:id/download", validateDocumentId, async (req: Request, res: Response) => {
@@ -61,7 +61,5 @@ export default class documentApi {
             res.setHeader("Content-Type", "application/pdf");
             res.status(200).send(documentBuffer);
         })
-
     }
-
 }

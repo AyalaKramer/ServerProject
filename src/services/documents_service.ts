@@ -1,8 +1,9 @@
-import { ObjectId, Filter, Sort } from "mongodb";
+import { ObjectId, Filter} from "mongodb";
 import PDFDocument from "pdfkit";
 import { documents_dal } from "../dal/documents_dal";
 import { Document, DocumentCreateInput, DocumentDetails } from "../models/document";
 import { logger } from "../utils/logger";
+import { NotFoundError } from "../utils/errors";
 
 export default class documentsService {
     private dal: documents_dal;
@@ -36,19 +37,22 @@ export default class documentsService {
     public async GetAllDocuments(pathPrefix?: string, sortBy?: string, author?: string): Promise<DocumentDetails[]> {
         const filter: Filter<Document> = {};
 
-        if (pathPrefix) {
+        if (typeof pathPrefix === "string") {
             const escaped = pathPrefix.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
             filter.path = { $regex: `^${escaped}` };
         }
-        if (author) {
+        if (typeof author === "string") {
             filter.author = author;
         }
 
         const sort: Record<string, 1 | -1> = {};
-        if (sortBy) {
+        if (typeof sortBy === "string") {
             const descending = sortBy.startsWith("-");
             const field = descending ? sortBy.substring(1) : sortBy;
-            sort[field] = descending ? -1 : 1;
+            const allowed = ["id", "author", "path", "title", "createdAt", "lastUpdatedAt", "lastUpdatedBy"];
+            if (allowed.includes(field)) {
+                sort[field === "id" ? "_id" : field] = descending ? -1 : 1;
+            }
         }
 
         const documents = await this.dal.find(filter, sort);
@@ -61,23 +65,20 @@ export default class documentsService {
         const document = await this.dal.findById(new ObjectId(id));
         if (!document) {
             logger.warn("Document lookup failed", { documentId: id, reason: "Document not found" });
-            throw new Error("Document not found");
+            throw new NotFoundError("Document not found");
         }
         logger.info("Document retrieved", { documentId: id });
-        return { ...document, id: document._id.toString() };
+        const { _id, ...rest } = document;
+        return { ...rest, id: _id.toString() };
     }
 
-    public async UpdateDocument(id: string, userId: string): Promise<DocumentDetails> {
+    public async UpdateDocument(id: string, input: DocumentCreateInput, userId: string): Promise<DocumentDetails> {
         const updated = await this.dal.updateById(new ObjectId(id), {
+            ...input,
             lastUpdatedAt: new Date(),
             lastUpdatedBy: userId,
         });
-        if (!updated) {
-            logger.warn("Document update failed", { documentId: id, reason: "Document not found" });
-            throw new Error("Document not found");
-        }
-
-        logger.info("Document updated", { documentId: id });
+        if (!updated) throw new NotFoundError("Document not found");
         return this.toDetails(updated);
     }
 
@@ -85,7 +86,7 @@ export default class documentsService {
         const deleted = await this.dal.deleteById(new ObjectId(id));
         if (!deleted) {
             logger.warn("Document deletion failed", { documentId: id, reason: "Document not found" });
-            throw new Error("Document not found");
+            throw new NotFoundError("Document not found");
         }
 
         logger.info("Document deleted", { documentId: id });

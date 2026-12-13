@@ -1,18 +1,14 @@
 {
-  "server": {
-    "port": "PORT"
-  },
-  "db": {
+  "server": { "host": "SERVER_HOST", "port": { "__name": "PORT", "__format": "number" } },
+  "mongo": {
     "uri": "MONGO_URI",
-    "name": "MONGO_DB_NAME",
+    "dbName": "MONGO_DB_NAME",
     "documentsCollection": "MONGO_DOCUMENTS_COLLECTION",
     "historyCollection": "MONGO_HISTORY_COLLECTION"
   },
-  "logger": {
-    "level": "LOG_LEVEL"
-  },
-  "history": {
-    "defaultPage": "HISTORY_DEFAULT_PAGE",
-    "defaultPageSize": "HISTORY_DEFAULT_PAGE_SIZE"
+  "logger": { "level": "LOG_LEVEL" },
+  "paging": {
+    "defaultPage": { "__name": "HISTORY_DEFAULT_PAGE", "__format": "number" },
+    "defaultPageSize": { "__name": "HISTORY_DEFAULT_PAGE_SIZE", "__format": "number" }
   }
 }

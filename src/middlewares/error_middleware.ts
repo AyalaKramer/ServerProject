@@ -1,19 +1,17 @@
-import { ErrorRequestHandler } from 'express';
-import { AppError } from '../utils/errors';
-import { logger } from '../utils/logger';
+import type { NextFunction, Request, Response } from "express";
+import { logger } from "../utils/logger";
 
-export const errorMiddleware: ErrorRequestHandler = (error, req, res, _next) => {
-  const statusCode = error instanceof AppError ? error.statusCode : 500;
-  const message = error instanceof AppError ? error.message : 'Internal server error';
+export function errorMiddleware(err: any, req: Request, res: Response, next: NextFunction) {
+    const status = err.statusCode ?? err.status ?? 500;
 
-  logger.error('Request failed', {
-    message: error.message,
-    stack: error.stack,
-    method: req.method,
-    url: req.originalUrl,
-    userId: req.userId,
-    statusCode,
-  });
+    logger.error("Error in request handling", {
+        message: err.message,
+        stack: err.stack,
+        method: req.method,
+        url: req.originalUrl,
+        userId: req.userId,
+        status
+    });
 
-  res.status(statusCode).json({ error: message });
-};
+    res.status(status).json({ error: status < 500 ? err.message : "Internal error. Check with our support team" });
+}

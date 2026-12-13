@@ -1,4 +1,6 @@
-export type OperationType = "CREATE" | "UPDATE" | "DELETE";
+
+export const OPERATION_TYPES = ["CREATE", "UPDATE", "DELETE"] as const;
+export type OperationType = (typeof OPERATION_TYPES)[number];
 
 export interface Operation {
     user: string;
@@ -25,3 +27,5 @@ export interface PaginatedOperations {
     pageSize: number;
     total: number;
 }
+
+

@@ -3,74 +3,116 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
+const mongodb_1 = require("mongodb");
 const pdfkit_1 = __importDefault(require("pdfkit"));
-const errors_1 = require("../utils/errors");
 const logger_1 = require("../utils/logger");
-class DocumentsService {
-    documents;
-    constructor(documents) {
-        this.documents = documents;
+const errors_1 = require("../utils/errors");
+class documentsService {
+    dal;
+    constructor(dal) {
+        this.dal = dal;
     }
-    async createDocument(input) {
+    async CreateDocument(input, userId) {
         const now = new Date();
         const document = {
             ...input,
+            author: userId,
+            lastUpdatedBy: userId,
             createdAt: now,
-            lastUpdatedAt: now
+            lastUpdatedAt: now,
         };
-        return this.documents.create(document);
+        const insertedId = await this.dal.insert(document);
+        const documentId = insertedId.toString();
+        logger_1.logger.info("Document created", { documentId });
+        return {
+            id: documentId,
+            author: document.author,
+            path: document.path,
+            title: document.title,
+        };
     }
-    async getAllDocuments() {
-        return this.documents.findAll();
+    async GetAllDocuments(pathPrefix, sortBy, author) {
+        const filter = {};
+        if (typeof pathPrefix === "string") {
+            const escaped = pathPrefix.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+            filter.path = { $regex: `^${escaped}` };
+        }
+        if (typeof author === "string") {
+            filter.author = author;
+        }
+        const sort = {};
+        if (typeof sortBy === "string") {
+            const descending = sortBy.startsWith("-");
+            const field = descending ? sortBy.substring(1) : sortBy;
+            const allowed = ["id", "author", "path", "title", "createdAt", "lastUpdatedAt", "lastUpdatedBy"];
+            if (allowed.includes(field)) {
+                sort[field === "id" ? "_id" : field] = descending ? -1 : 1;
+            }
+        }
+        const documents = await this.dal.find(filter, sort);
+        const details = documents.map((doc) => this.toDetails(doc));
+        logger_1.logger.info("Documents retrieved", { count: details.length });
+        return details;
     }
-    async getDocumentById(id) {
-        const document = await this.documents.findById(id);
+    async GetDocumentByID(id) {
+        const document = await this.dal.findById(new mongodb_1.ObjectId(id));
         if (!document) {
+            logger_1.logger.warn("Document lookup failed", { documentId: id, reason: "Document not found" });
             throw new errors_1.NotFoundError("Document not found");
         }
-        return document;
+        logger_1.logger.info("Document retrieved", { documentId: id });
+        const { _id, ...rest } = document;
+        return { ...rest, id: _id.toString() };
     }
-    async updateDocument(id) {
-        const updated = await this.documents.updateLastUpdatedAt(id, new Date());
-        if (!updated) {
+    async UpdateDocument(id, input, userId) {
+        const updated = await this.dal.updateById(new mongodb_1.ObjectId(id), {
+            ...input,
+            lastUpdatedAt: new Date(),
+            lastUpdatedBy: userId,
+        });
+        if (!updated)
             throw new errors_1.NotFoundError("Document not found");
-        }
-        return updated;
+        return this.toDetails(updated);
     }
-    async deleteDocument(id) {
-        const deleted = await this.documents.deleteById(id);
+    async DeleteDocument(id) {
+        const deleted = await this.dal.deleteById(new mongodb_1.ObjectId(id));
         if (!deleted) {
+            logger_1.logger.warn("Document deletion failed", { documentId: id, reason: "Document not found" });
             throw new errors_1.NotFoundError("Document not found");
         }
-        return deleted;
+        logger_1.logger.info("Document deleted", { documentId: id });
+        return this.toDetails(deleted);
     }
-    async downloadDocument(id) {
-        const document = await this.getDocumentById(id);
+    async DownloadDocument(id) {
+        const document = await this.GetDocumentByID(id);
         return new Promise((resolve, reject) => {
-            const pdf = new pdfkit_1.default();
-            const chunks = [];
-            pdf.on("data", (chunk) => chunks.push(chunk));
-            pdf.on("end", () => {
-                const buffer = Buffer.concat(chunks);
-                logger_1.logger.info("Document PDF generated", {
-                    documentId: id,
-                    sizeBytes: buffer.length
-                });
+            logger_1.logger.debug("Document PDF generation started", { documentId: id });
+            const pdfDoc = new pdfkit_1.default();
+            const buffers = [];
+            pdfDoc.on("data", (chunk) => buffers.push(chunk));
+            pdfDoc.on("end", () => {
+                const buffer = Buffer.concat(buffers);
+                logger_1.logger.info("Document PDF generated", { documentId: id, sizeBytes: buffer.length });
                 resolve(buffer);
             });
-            pdf.on("error", (error) => {
-                logger_1.logger.error("Document PDF generation failed", {
-                    documentId: id,
-                    error
-                });
+            pdfDoc.on("error", (error) => {
+                logger_1.logger.error("Document PDF generation failed", { documentId: id, error });
                 reject(error);
             });
-            pdf.fontSize(20).text(document.title);
-            pdf.moveDown();
-            pdf.fontSize(12).text(document.content);
-            pdf.end();
+            pdfDoc.fontSize(20).text(document.title);
+            pdfDoc.moveDown();
+            pdfDoc.fontSize(12).text(document.content);
+            pdfDoc.end();
         });
     }
+    toDetails(doc) {
+        return {
+            id: doc._id.toString(),
+            author: doc.author,
+            path: doc.path,
+            title: doc.title,
+        };
+    }
 }
-exports.default = DocumentsService;
+exports.default = documentsService;
 //# sourceMappingURL=documents_service.js.map

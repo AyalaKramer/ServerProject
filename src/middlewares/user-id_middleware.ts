@@ -7,6 +7,6 @@ export function userIdMiddleware(req: Request, res: Response, next: NextFunction
         logger.warn("Request rejected: missing X-User-Id header", { path: req.path });
         return res.status(401).json({ error: "Missing X-User-Id header" });
     }
-    res.locals.userId = userId;
+    req.userId = userId;
     next();
 }

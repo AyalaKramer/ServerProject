@@ -1,16 +1,18 @@
 {
     "server": {
+        "host": "localhost",
         "port": 3000
     },
     "mongo": {
         "uri": "mongodb://localhost:27017",
         "dbName": "documents_platform" ,
-        "historyCollection": "history"
+        "historyCollection": "history",
+        "documentsCollection": "documents"
     },
     "logger": {
         "level": "info"
     },
-    "history": {
+    "paging": {
         "defaultPage": 1,
         "defaultPageSize": 20,
         "maxPageSize": 100

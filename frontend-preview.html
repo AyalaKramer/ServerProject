@@ -1,0 +1,889 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>DocFlow — תצוגה מקדימה</title>
+  <style>
+    :root {
+      --ink: #20252a;
+      --muted: #75808a;
+      --line: #e8eceb;
+      --canvas: #f7f9f8;
+      --green: #2f7d67;
+      --green-dark: #246553;
+      --green-soft: #edf5f2;
+      --orange: #d48a43;
+      --red: #b85a56;
+      --shadow: 0 14px 40px rgba(39, 57, 51, .08);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: var(--canvas);
+      color: var(--ink);
+      font-family: Arial, sans-serif;
+    }
+
+    button,
+    input,
+    textarea,
+    select {
+      font: inherit;
+    }
+
+    button {
+      cursor: pointer;
+    }
+
+    .sidebar {
+      position: fixed;
+      inset: 0 auto 0 0;
+      width: 236px;
+      background: #fff;
+      border-right: 1px solid var(--line);
+      padding: 28px 18px 20px;
+      display: flex;
+      flex-direction: column;
+      z-index: 30;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      color: var(--ink);
+      text-decoration: none;
+      font-size: 21px;
+      font-weight: 800;
+      padding: 0 10px;
+    }
+
+    .brand-mark {
+      display: grid;
+      place-items: center;
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      color: #fff;
+      background: var(--green);
+    }
+
+    .nav {
+      display: grid;
+      gap: 5px;
+      margin-top: 46px;
+    }
+
+    .nav-item {
+      border: 0;
+      background: transparent;
+      color: #667078;
+      height: 46px;
+      border-radius: 9px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 0 13px;
+      font-weight: 600;
+      text-align: left;
+    }
+
+    .nav-item.active {
+      background: var(--green-soft);
+      color: var(--green-dark);
+    }
+
+    .profile {
+      margin-top: auto;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      border-top: 1px solid var(--line);
+      padding: 18px 8px 0;
+    }
+
+    .profile strong,
+    .profile small {
+      display: block;
+    }
+
+    .profile strong {
+      font-size: 14px;
+    }
+
+    .profile small {
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .avatar {
+      width: 38px;
+      height: 38px;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      background: #e5b98d;
+      color: #fff;
+      font-weight: 700;
+    }
+
+    .main {
+      margin-left: 236px;
+      min-height: 100vh;
+      padding: 29px 38px 38px;
+    }
+
+    .topbar {
+      height: 76px;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+    }
+
+    .eyebrow {
+      margin: 0 0 3px;
+      color: var(--muted);
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: .12em;
+      font-weight: 700;
+    }
+
+    h1,
+    h2,
+    h3 {
+      font-family: Arial, sans-serif;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 29px;
+    }
+
+    h2 {
+      margin: 0;
+      font-size: 18px;
+    }
+
+    h3 {
+      margin: 8px 0;
+    }
+
+    .top-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .user-field {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      height: 42px;
+      color: var(--muted);
+      font-size: 12px;
+      background: #fff;
+      border: 1px solid var(--line);
+      border-radius: 9px;
+      padding: 0 8px 0 12px;
+    }
+
+    .user-field input {
+      width: 116px;
+      border: 0;
+      outline: 0;
+      color: var(--ink);
+      font-weight: 600;
+    }
+
+    .primary-button,
+    .secondary-button,
+    .icon-button,
+    .close-button {
+      border: 0;
+      border-radius: 9px;
+      transition: .16s ease;
+    }
+
+    .primary-button {
+      height: 42px;
+      padding: 0 16px;
+      background: var(--green);
+      color: #fff;
+      font-weight: 700;
+    }
+
+    .primary-button:hover {
+      background: var(--green-dark);
+      transform: translateY(-1px);
+    }
+
+    .secondary-button {
+      height: 42px;
+      padding: 0 14px;
+      background: #fff;
+      border: 1px solid var(--line);
+      color: var(--ink);
+      font-weight: 600;
+    }
+
+    .view {
+      display: none;
+    }
+
+    .view.active {
+      display: block;
+    }
+
+    .toolbar {
+      display: flex;
+      gap: 10px;
+      min-height: 62px;
+      align-items: flex-start;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .search-box {
+      width: min(360px, 42%);
+      height: 42px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      border: 1px solid var(--line);
+      background: #fff;
+      border-radius: 9px;
+      padding: 0 12px;
+      color: #96a09a;
+    }
+
+    .search-box input {
+      width: 100%;
+      border: 0;
+      outline: 0;
+      color: var(--ink);
+    }
+
+    select,
+    .text-filter {
+      height: 42px;
+      border: 1px solid var(--line);
+      background: #fff;
+      border-radius: 9px;
+      color: var(--ink);
+      padding: 0 12px;
+      outline: 0;
+    }
+
+    .icon-button {
+      width: 42px;
+      height: 42px;
+      background: #fff;
+      border: 1px solid var(--line);
+      color: var(--muted);
+      font-size: 18px;
+    }
+
+    .content-grid {
+      display: grid;
+      grid-template-columns: minmax(420px, 1fr) 350px;
+      gap: 24px;
+      padding-top: 24px;
+    }
+
+    .section-heading {
+      height: 38px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+    }
+
+    .section-heading span {
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .document-list {
+      display: grid;
+      gap: 8px;
+    }
+
+    .document-row {
+      width: 100%;
+      min-height: 76px;
+      border: 1px solid var(--line);
+      border-radius: 11px;
+      background: #fff;
+      display: grid;
+      grid-template-columns: 44px 1fr auto;
+      align-items: center;
+      gap: 12px;
+      padding: 10px 14px;
+      text-align: left;
+      color: var(--ink);
+    }
+
+    .document-row:hover,
+    .document-row.selected {
+      border-color: #bcd4cc;
+      background: #fbfdfc;
+      box-shadow: 0 8px 24px rgba(39, 57, 51, .05);
+    }
+
+    .document-icon {
+      width: 44px;
+      height: 44px;
+      border-radius: 9px;
+      background: var(--green-soft);
+      color: var(--green);
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+    }
+
+    .document-main strong {
+      display: block;
+      margin-bottom: 5px;
+    }
+
+    .document-main small,
+    .document-meta {
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .document-meta {
+      text-align: right;
+    }
+
+    .preview {
+      min-height: 530px;
+      background: #fff;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+
+    .empty-preview {
+      min-height: 530px;
+      display: grid;
+      place-content: center;
+      justify-items: center;
+      text-align: center;
+      color: var(--muted);
+      padding: 30px;
+    }
+
+    .empty-preview p {
+      max-width: 220px;
+      margin: 0;
+    }
+
+    .empty-icon {
+      width: 54px;
+      height: 54px;
+      border: 1px solid var(--line);
+      border-radius: 13px;
+      display: grid;
+      place-items: center;
+      color: var(--green);
+      background: var(--green-soft);
+      font-weight: 800;
+      font-size: 20px;
+    }
+
+    .preview-header {
+      border-bottom: 1px solid var(--line);
+      padding: 22px;
+    }
+
+    .preview-header h2 {
+      font-size: 21px;
+    }
+
+    .preview-path {
+      color: var(--muted);
+      font-size: 12px;
+      margin: 7px 0 16px;
+    }
+
+    .preview-actions {
+      display: flex;
+      gap: 8px;
+    }
+
+    .preview-actions button {
+      height: 36px;
+      padding: 0 10px;
+      font-size: 13px;
+    }
+
+    .danger-button {
+      color: var(--red);
+    }
+
+    .preview-body {
+      padding: 22px;
+      white-space: pre-wrap;
+      line-height: 1.7;
+      color: #53605a;
+      max-height: 390px;
+      overflow: auto;
+    }
+
+    .history-toolbar {
+      padding-bottom: 16px;
+    }
+
+    .history-toolbar .search-box {
+      width: 260px;
+    }
+
+    .history-toolbar .text-filter {
+      width: 150px;
+    }
+
+    .history-toolbar .secondary-button {
+      margin-left: auto;
+    }
+
+    .history-card {
+      margin-top: 24px;
+      background: #fff;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 20px;
+    }
+
+    .history-list {
+      display: grid;
+    }
+
+    .history-row {
+      min-height: 68px;
+      display: grid;
+      grid-template-columns: 38px 1fr 140px 135px;
+      align-items: center;
+      gap: 12px;
+      border-top: 1px solid var(--line);
+    }
+
+    .operation-icon {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+      background: var(--green-soft);
+      color: var(--green);
+    }
+
+    .operation-icon.UPDATE {
+      background: #f7f0e7;
+      color: var(--orange);
+    }
+
+    .operation-icon.DELETE {
+      background: #f7eaea;
+      color: var(--red);
+    }
+
+    .history-details strong,
+    .history-details small {
+      display: block;
+    }
+
+    .history-details small {
+      color: var(--muted);
+      margin-top: 3px;
+    }
+
+    .history-user,
+    .history-time {
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .history-time {
+      font-size: 12px;
+      text-align: right;
+    }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      background: rgba(25, 38, 34, .38);
+      backdrop-filter: blur(4px);
+      display: none;
+      place-items: center;
+      padding: 20px;
+    }
+
+    .modal-backdrop.open {
+      display: grid;
+    }
+
+    .modal {
+      width: min(620px, 100%);
+      max-height: 92vh;
+      overflow: auto;
+      background: #fff;
+      border-radius: 14px;
+      box-shadow: 0 24px 70px rgba(25, 38, 34, .22);
+      padding: 24px;
+    }
+
+    .modal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      margin-bottom: 20px;
+    }
+
+    .close-button {
+      width: 34px;
+      height: 34px;
+      background: #f4f6f5;
+      color: var(--muted);
+      font-size: 22px;
+    }
+
+    .modal form {
+      display: grid;
+      gap: 16px;
+    }
+
+    .modal form label {
+      display: grid;
+      gap: 7px;
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    .modal input,
+    .modal textarea {
+      border: 1px solid var(--line);
+      border-radius: 9px;
+      padding: 10px 12px;
+      outline: 0;
+      resize: vertical;
+    }
+
+    .modal-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+
+    .toast {
+      position: fixed;
+      right: 24px;
+      bottom: 24px;
+      z-index: 80;
+      max-width: 320px;
+      padding: 13px 16px;
+      border-radius: 9px;
+      background: #26352f;
+      color: #fff;
+      box-shadow: var(--shadow);
+      opacity: 0;
+      transform: translateY(12px);
+      transition: .2s ease;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .mobile-menu {
+      display: none;
+    }
+
+    .sidebar {
+      inset: 0 0 0 auto;
+      border-right: 0;
+      border-left: 1px solid var(--line);
+    }
+
+    .main {
+      margin-right: 236px;
+      margin-left: 0;
+    }
+
+    .nav-item,
+    .document-row {
+      text-align: right;
+    }
+
+    .document-meta {
+      text-align: left;
+    }
+
+    .history-toolbar .secondary-button {
+      margin-right: auto;
+      margin-left: 0;
+    }
+
+    .toast {
+      right: auto;
+      left: 24px;
+    }
+
+    @media (max-width:980px) {
+      .content-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .preview,
+      .empty-preview {
+        min-height: 420px;
+      }
+    }
+
+    @media (max-width:720px) {
+      .sidebar {
+        transform: translateX(100%);
+        transition: .2s ease;
+      }
+
+      .sidebar.open {
+        transform: translateX(0);
+        box-shadow: -20px 0 50px rgba(25, 38, 34, .14);
+      }
+
+      .main {
+        margin-left: 0;
+        margin-right: 0;
+        padding: 20px 16px;
+      }
+
+      .mobile-menu {
+        display: block;
+        width: 40px;
+        height: 40px;
+        border: 1px solid var(--line);
+        background: #fff;
+        border-radius: 9px;
+      }
+
+      .topbar {
+        height: auto;
+        align-items: center;
+        margin-bottom: 20px;
+      }
+
+      .topbar>div:nth-child(2) {
+        margin-left: auto;
+        margin-right: 10px;
+      }
+
+      .topbar .eyebrow {
+        display: none;
+      }
+
+      h1 {
+        font-size: 22px;
+      }
+
+      .user-field {
+        display: none;
+      }
+
+      .toolbar {
+        flex-wrap: wrap;
+        height: auto;
+        padding-bottom: 16px;
+      }
+
+      .search-box,
+      .history-toolbar .search-box {
+        width: 100%;
+      }
+
+      select {
+        flex: 1;
+      }
+
+      .history-row {
+        grid-template-columns: 38px 1fr;
+        padding: 10px 0;
+      }
+
+      .history-user,
+      .history-time {
+        display: none;
+      }
+
+      .toast {
+        right: 16px;
+        left: 16px;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <aside class="sidebar" id="sidebar">
+    <a class="brand" href="#"><span class="brand-mark">D</span><span>DocFlow</span></a>
+    <nav class="nav">
+      <button class="nav-item active" data-view="documents"><span>▦</span> מסמכים</button>
+      <button class="nav-item" data-view="history"><span>◷</span> היסטוריה</button>
+    </nav>
+    <div class="profile">
+      <div class="avatar">D</div>
+      <div><strong>demo-user</strong><small>חבר/ת סביבת עבודה</small></div>
+    </div>
+  </aside>
+  <main class="main">
+    <header class="topbar">
+      <button class="mobile-menu" id="mobileMenu" aria-label="פתיחת תפריט">☰</button>
+      <div>
+        <p class="eyebrow" id="eyebrow">סביבת עבודה</p>
+        <h1 id="pageTitle">מסמכים</h1>
+      </div>
+      <div class="top-actions">
+        <label class="user-field"><span>מזהה משתמש</span><input id="userId" value="demo-user" dir="ltr"></label>
+        <button class="primary-button" id="newDocumentButton">＋ מסמך חדש</button>
+      </div>
+    </header>
+    <section class="view active" id="documentsView">
+      <div class="toolbar">
+        <label class="search-box"><span>⌕</span><input id="searchInput" type="search"
+            placeholder="חיפוש מסמכים"></label>
+        <select id="sortSelect">
+          <option value="recent">נוספו לאחרונה</option>
+          <option value="title">כותרת א׳–ת׳</option>
+        </select>
+        <button class="icon-button" id="refreshDocuments" aria-label="רענון מסמכים" title="רענון מסמכים">↻</button>
+      </div>
+      <div class="content-grid">
+        <div>
+          <div class="section-heading">
+            <h2>כל המסמכים</h2><span id="documentCount">4 מסמכים</span>
+          </div>
+          <div class="document-list" id="documentList"></div>
+        </div>
+        <aside class="preview" id="documentPreview"></aside>
+      </div>
+    </section>
+    <section class="view" id="historyView">
+      <div class="toolbar history-toolbar">
+        <label class="search-box"><span>⌕</span><input type="search" placeholder="סינון לפי תחילת נתיב"></label>
+        <select>
+          <option>כל הפעולות</option>
+          <option>נוצרו</option>
+          <option>עודכנו</option>
+          <option>נמחקו</option>
+        </select>
+        <input class="text-filter" placeholder="סינון לפי משתמש">
+        <button class="secondary-button" id="clearHistory">ניקוי היסטוריה</button>
+      </div>
+      <div class="history-card">
+        <div class="section-heading">
+          <h2>פעילות אחרונה</h2><span>4 פעולות</span>
+        </div>
+        <div class="history-list" id="historyList"></div>
+      </div>
+    </section>
+  </main>
+  <div class="modal-backdrop" id="documentModal">
+    <div class="modal">
+      <div class="modal-header">
+        <div>
+          <p class="eyebrow">מסמך</p>
+          <h2 id="modalTitle">מסמך חדש</h2>
+        </div><button class="close-button" id="closeModal">×</button>
+      </div>
+      <form id="documentForm">
+        <input type="hidden" id="documentId">
+        <label><span>כותרת</span><input id="documentTitle" required placeholder="סקירת הפרויקט"></label>
+        <label><span>נתיב</span><input id="documentPath" required placeholder="/projects/overview" dir="ltr"></label>
+        <label><span>תוכן</span><textarea id="documentContent" required rows="10"
+            placeholder="כתבו כאן את תוכן המסמך..."></textarea></label>
+        <div class="modal-actions"><button type="button" class="secondary-button"
+            id="cancelModal">ביטול</button><button type="submit" class="primary-button" id="saveDocument">יצירת
+            מסמך</button></div>
+      </form>
+    </div>
+  </div>
+  <div class="toast" id="toast"></div>
+  <script>
+    let documents = [
+      { id: "1", title: "סקירת הפרויקט", path: "/projects/overview", author: "מאיה", content: "סקירה תמציתית של מטרות הפרויקט, אבני הדרך וההתקדמות הנוכחית." },
+      { id: "2", title: "הנחיות פיתוח", path: "/engineering/guidelines", author: "דן", content: "תקני קוד, ציפיות מבקשות מיזוג ותהליכי סקירת קוד לצוות הפיתוח." },
+      { id: "3", title: "תיעוד API", path: "/docs/api", author: "מאיה", content: "נקודות קצה, מבני בקשות, כותרות אימות ודוגמאות לתגובות." },
+      { id: "4", title: "רשימת בדיקה לשחרור", path: "/operations/releases", author: "ליאור", content: "בדיקות לפני שחרור, שלבי פריסה, ניטור ותכנון חזרה לאחור." }
+    ];
+    let selectedId = "1";
+    const $ = s => document.querySelector(s);
+    function escapeHtml(value) { const d = document.createElement("div"); d.textContent = value; return d.innerHTML; }
+    function renderDocuments() {
+      const search = $("#searchInput").value.toLowerCase();
+      const filtered = documents.filter(d => d.title.toLowerCase().includes(search) || d.path.toLowerCase().includes(search));
+      $("#documentCount").textContent = `${filtered.length} מסמכים`;
+      $("#documentList").innerHTML = filtered.length ? filtered.map(d => `
+        <button class="document-row ${d.id === selectedId ? "selected" : ""}" data-id="${d.id}">
+          <span class="document-icon">${escapeHtml(d.title[0])}</span>
+          <span class="document-main"><strong>${escapeHtml(d.title)}</strong><small>${escapeHtml(d.path)}</small></span>
+          <span class="document-meta">${escapeHtml(d.author)}</span>
+        </button>`).join("") : '<div style="padding:40px;text-align:center;color:#75808a">לא נמצאו מסמכים</div>';
+      document.querySelectorAll(".document-row").forEach(row => row.onclick = () => selectDocument(row.dataset.id));
+    }
+    function selectDocument(id) {
+      selectedId = id; renderDocuments();
+      const d = documents.find(x => x.id === id);
+      $("#documentPreview").innerHTML = `<div class="preview-header"><h2>${escapeHtml(d.title)}</h2><p class="preview-path" dir="ltr">${escapeHtml(d.path)}</p><div class="preview-actions"><button class="secondary-button" id="editDocument">עריכה</button><button class="secondary-button" id="downloadDocument">הורדת PDF</button><button class="secondary-button danger-button" id="deleteDocument">מחיקה</button></div></div><div class="preview-body">${escapeHtml(d.content)}</div>`;
+      $("#editDocument").onclick = () => openModal(d); $("#deleteDocument").onclick = () => deleteDocument(id); $("#downloadDocument").onclick = () => showToast("תצוגת הורדת PDF");
+    }
+    function openModal(d = null) {
+      $("#modalTitle").textContent = d ? "עריכת מסמך" : "מסמך חדש"; $("#saveDocument").textContent = d ? "שמירת שינויים" : "יצירת מסמך";
+      $("#documentId").value = d?.id || ""; $("#documentTitle").value = d?.title || ""; $("#documentPath").value = d?.path || ""; $("#documentContent").value = d?.content || "";
+      $("#documentModal").classList.add("open"); $("#documentTitle").focus();
+    }
+    function closeModal() { $("#documentModal").classList.remove("open"); $("#documentForm").reset(); }
+    function deleteDocument(id) {
+      if (!confirm("למחוק את המסמך?")) return;
+      documents = documents.filter(d => d.id !== id); selectedId = documents[0]?.id || null;
+      renderDocuments(); selectedId ? selectDocument(selectedId) : $("#documentPreview").innerHTML = '<div class="empty-preview"><div class="empty-icon">D</div><h3>לא נבחר מסמך</h3></div>';
+      showToast("המסמך נמחק");
+    }
+    function showToast(message) { const t = $("#toast"); t.textContent = message; t.classList.add("show"); clearTimeout(showToast.timer); showToast.timer = setTimeout(() => t.classList.remove("show"), 2200); }
+    function switchView(view) {
+      document.querySelectorAll(".nav-item").forEach(x => x.classList.toggle("active", x.dataset.view === view));
+      document.querySelectorAll(".view").forEach(x => x.classList.remove("active")); $(`#${view}View`).classList.add("active");
+      $("#pageTitle").textContent = view === "documents" ? "מסמכים" : "היסטוריה"; $("#eyebrow").textContent = view === "documents" ? "סביבת עבודה" : "יומן פעילות"; $("#newDocumentButton").hidden = view === "history";
+    }
+    function renderHistory() {
+      $("#historyList").innerHTML = `
+        <div class="history-row"><span class="operation-icon">+</span><span class="history-details"><strong>נוצר המסמך /projects/overview</strong><small>מסמך 1</small></span><span class="history-user">מאיה</span><span class="history-time">היום, 10:42</span></div>
+        <div class="history-row"><span class="operation-icon UPDATE">↗</span><span class="history-details"><strong>עודכן המסמך /engineering/guidelines</strong><small>מסמך 2</small></span><span class="history-user">דן</span><span class="history-time">אתמול, 16:18</span></div>
+        <div class="history-row"><span class="operation-icon DELETE">×</span><span class="history-details"><strong>נמחק המסמך /old-draft</strong><small>מסמך 8</small></span><span class="history-user">ליאור</span><span class="history-time">10 בדצמבר, 09:05</span></div>`;
+    }
+    $("#newDocumentButton").onclick = () => openModal(); $("#closeModal").onclick = closeModal; $("#cancelModal").onclick = closeModal;
+    $("#documentModal").onclick = e => { if (e.target === e.currentTarget) closeModal(); };
+    $("#documentForm").onsubmit = e => {
+      e.preventDefault(); const id = $("#documentId").value;
+      const data = { title: $("#documentTitle").value.trim(), path: $("#documentPath").value.trim(), content: $("#documentContent").value.trim() };
+      if (id) { const d = documents.find(x => x.id === id); Object.assign(d, data); selectedId = id; showToast("המסמך עודכן"); }
+      else { const d = { id: String(Date.now()), author: $("#userId").value.trim() || "demo-user", ...data }; documents.unshift(d); selectedId = d.id; showToast("המסמך נוצר"); }
+      closeModal(); renderDocuments(); selectDocument(selectedId);
+    };
+    document.querySelectorAll(".nav-item").forEach(x => x.onclick = () => switchView(x.dataset.view));
+    $("#searchInput").oninput = renderDocuments; $("#sortSelect").onchange = () => { if ($("#sortSelect").value === "title") documents.sort((a, b) => a.title.localeCompare(b.title, "he")); renderDocuments(); };
+    $("#clearHistory").onclick = () => { $("#historyList").innerHTML = '<div style="padding:40px;text-align:center;color:#75808a">לא נמצאה היסטוריה</div>'; showToast("ההיסטוריה נוקתה"); };
+    $("#mobileMenu").onclick = () => $("#sidebar").classList.toggle("open");
+    renderDocuments(); selectDocument(selectedId); renderHistory();
+  </script>
+</body>
+
+</html>
